@@ -159,6 +159,11 @@ county_annual_with_pop <- county_annual %>%
   # Extract state FIPS code from the county FIPS code
   mutate(state_fips = substr(fips, 1, 2))
 
+write_csv(
+  county_annual_with_pop,
+  paste0("county_annual_with_population_", analysis_year, ".csv")
+)
+
 # Calculate weighted state averages
 state_weighted_avg <- county_annual_with_pop %>%
   summarise(
@@ -201,25 +206,23 @@ state_rankings <- state_weighted_avg %>%
 cbsa_rankings <- cbsa_annual %>%
   mutate(
     affordability_rank = rank(avg_affordability, ties.method = "min"),
-    perc_income_rank = rank(avg_perc_income, ties.method = "min")
+    perc_income_rank = rank(desc(avg_perc_income), ties.method = "min"),
+    .by = year
   ) %>%
-  arrange(affordability_rank)
+  arrange(year, affordability_rank)
 
 # Save rankings to CSV files
 write_csv(
-  county_rankings |> 
-    filter(year == analysis_year),
-  paste0("county_affordability_rankings_", analysis_year, ".csv")
+  county_rankings,
+  paste0("county_affordability_rankings.csv")
 )
 write_csv(
-  state_rankings |> 
-    filter(year == analysis_year),
-  paste0("state_weighted_affordability_rankings_", analysis_year, ".csv")
+  state_rankings,
+  paste0("state_weighted_affordability_rankings.csv")
 )
 write_csv(
-  cbsa_rankings |> 
-    filter(year == analysis_year),
-  paste0("cbsa_affordability_rankings_", analysis_year, ".csv")
+  cbsa_rankings,
+  paste0("cbsa_affordability_rankings.csv")
 )
 
 cat("Rankings have been generated and saved to CSV files.\n")
