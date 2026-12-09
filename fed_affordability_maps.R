@@ -48,13 +48,26 @@ sapply(packages, install_if_missing)
 
 # 2. CONFIGURATION
 #-----------------------------------------------------------------------------
-# Define the year for which to generate maps and rankings.
-# The script will automatically use the latest full year from the data.
-analysis_year <- 2024
+
+# Download files from Atlanta Fed HOAM data repository and save them in a "data" folder in your working directory.
 
 # File paths for your data
 COUNTY_DATA_PATH <- "data/HOAM_County_Data.xlsx"
 CBSA_DATA_PATH <- "data/HOAM_CBSA_Data.xlsx"
+
+# county data
+download.file(
+  "https://www.atlantafed.org/-/media/Project/Atlanta/FRBA/Documents/research-and-data/data/hoam/HOAM_County_Data.xlsx",
+  destfile = COUNTY_DATA_PATH,
+  mode = "wb"
+)
+
+# CBSA data
+download.file(
+  "https://www.atlantafed.org/-/media/Project/Atlanta/FRBA/Documents/research-and-data/data/hoam/HOAM_CBSA_Data.xlsx",
+  destfile = CBSA_DATA_PATH,
+  mode = "wb"
+)
 
 
 # 3. DATA LOADING AND PREPARATION
@@ -97,6 +110,7 @@ county_annual <- county_data %>%
   summarise(
     avg_affordability = mean(affordability, na.rm = TRUE),
     avg_perc_income = mean(perc_income, na.rm = TRUE),
+    total_months = n(),
     .by = c(year, fips, county_name)
   )
 
@@ -106,8 +120,14 @@ cbsa_annual <- cbsa_data %>%
   summarise(
     avg_affordability = mean(affordability, na.rm = TRUE),
     avg_perc_income = mean(perc_income, na.rm = TRUE),
+    total_months = n(),
     .by = c(year, cbsa_code, cbsa_name)
   )
+
+analysis_year <- county_annual |>
+  filter(total_months == 12) |>
+  pull(year) |>
+  max()
 
 
 # 5. STATE-LEVEL WEIGHTED ANALYSIS (using County Data)
@@ -120,9 +140,9 @@ county_populations <- get_estimates(
   geography = "county",
   product = "population",
   time_series = TRUE,
-  geometry = TRUE,
-  vintage = 2024,
-  year = 2024
+  geometry = FALSE,
+  vintage = 2025,
+  year = 2025
 ) |>
   pivot_wider(
     names_from = variable,
@@ -145,8 +165,8 @@ state_populations <- get_estimates(
   product = "population",
   time_series = TRUE,
   geometry = TRUE,
-  vintage = 2024,
-  year = 2024
+  vintage = 2025,
+  year = 2025
 )
 
 # Join population data with our annual county affordability data
@@ -232,6 +252,7 @@ cat("Rankings have been generated and saved to CSV files.\n")
 #-----------------------------------------------------------------------------
 # Download geographic boundaries using tigris
 # We will focus on the continental US for clearer visualization
+
 cat("Downloading geographic boundaries for mapping...\n")
 states_geo <- states(cb = TRUE, resolution = "5m") %>%
   filter(!STUSPS %in% c("AK", "HI", "PR", "VI", "GU", "AS", "MP"))
@@ -278,6 +299,7 @@ create_map <- function(
       plot.title = element_text(hjust = 0.5, size = 16, face = "bold"),
       plot.subtitle = element_text(hjust = 0.5, size = 12),
       legend.position = "bottom",
+      legend.ticks = element_blank(),
       legend.key.width = unit(1.5, "cm")
     )
 
